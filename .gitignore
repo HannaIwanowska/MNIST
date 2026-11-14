@@ -13,6 +13,7 @@ wheels/
 data/
 mlruns/
 *mlflow.db
+*mlflow.db.bak
 .ipynb_checkpoints/
 *.pt
 *.pth
