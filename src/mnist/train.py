@@ -107,9 +107,11 @@ def jeden_run(train_dl, test_dl, architecture = "mlp", rozmiary = [512,128], lea
             for cl, acc in enumerate(class_accuracy):
                 mlflow.log_metric(f"acc_class_{cl}", acc, step=epoch)
         model.cpu()
+        model.eval()
         mlflow.pytorch.log_model(model,
                                  name="mnist_model",
-                                 input_example=input_example)
+                                 input_example=input_example,
+                                 serialization_format="pickle")
     return model
 
 
