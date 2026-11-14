@@ -7,8 +7,6 @@ from torch import nn
 from mnist.data import get_dataloaders
 from mnist.model import ConvNet, NeuralNet
 
-EXPERIMENT_NAME = "MNIST first run"
-
 
 def get_device():
     return "cuda" if torch.cuda.is_available() else "cpu"
@@ -133,13 +131,15 @@ def parse_args():
                         help="liczba epok (domyślnie: %(default)s)")
     parser.add_argument("--seed", type=int, default=42,
                         help="ziarno losowości (domyślnie: %(default)s)")
+    parser.add_argument("--experiment", type=str, default="MNIST with validation",
+                        help="nazwa eksperymentu w MLFlow (domyślnie: %(default)s)")
     return parser.parse_args()
 
 
 def main():
     args = parse_args()
 
-    mlflow.set_experiment(EXPERIMENT_NAME)
+    mlflow.set_experiment(args.experiment)
     train_dl, test_dl = get_dataloaders()
 
     jeden_run(
