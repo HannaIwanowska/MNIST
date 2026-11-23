@@ -1,4 +1,5 @@
 import argparse
+import copy
 
 import mlflow
 import torch
@@ -32,9 +33,9 @@ def train_loop(dataloader, model, loss_fn, optimizer, device):
             print(f"loss: {loss.item()}")
 
 
-def test_loop(dataloader, model, loss_fn, device):
+def evaluate(dataloader, model, loss_fn, device):
     model.eval()
-    test_loss, accuracy = 0,0
+    val_loss, val_accuracy = 0,0
     class_count = torch.zeros(10).to(device)
     class_correct = torch.zeros(10).to(device)
 
@@ -44,19 +45,19 @@ def test_loop(dataloader, model, loss_fn, device):
             y = y.to(device)
 
             pred = model(X)
-            test_loss += loss_fn(pred,y).item()
-            accuracy += (pred.argmax(1) == y).sum().item()
+            val_loss += loss_fn(pred,y).item()
+            val_accuracy += (pred.argmax(1) == y).sum().item()
             class_count += torch.bincount(y, minlength=10)
             class_correct += torch.bincount(y[pred.argmax(1)==y], minlength=10)
 
-    test_loss /= len(dataloader)
-    accuracy /= len(dataloader.dataset)
+    val_loss /= len(dataloader)
+    val_accuracy /= len(dataloader.dataset)
     class_accuracy = class_correct/class_count
 
-    return test_loss, accuracy, class_accuracy
+    return val_loss, val_accuracy, class_accuracy
 
 
-def jeden_run(train_dl, test_dl, architecture = "mlp", rozmiary = [512,128], learning_rate = 0.001, epochs = 3, channels=[32,64], kernel=3, fc_size=64, padding_size=0, seed=42):
+def jeden_run(train_dl, val_dl, test_dl, architecture = "mlp", rozmiary = [512,128], learning_rate = 0.001, epochs = 3, channels=[32,64], kernel=3, fc_size=64, padding_size=0, seed=42):
     device = get_device()
     # pierwsze 5 obrazów ze zbioru treningowego; bez losowania, więc nie zużywa RNG torcha
     input_example = torch.stack([train_dl.dataset[i][0] for i in range(5)]).numpy()
@@ -97,19 +98,43 @@ def jeden_run(train_dl, test_dl, architecture = "mlp", rozmiary = [512,128], lea
         optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
         mlflow.log_params(params)
 
+
+        best_val_accuracy, best_epoch, best_val_loss = 0, 0, float("inf")
+        best_weights = None
+
+
         for epoch in range(epochs):
             print(f"----- Epoch {epoch} -----")
             train_loop(train_dl, model, loss_fn, optimizer, device)
-            test_loss, accuracy, class_accuracy = test_loop(test_dl, model, loss_fn, device)
-            mlflow.log_metric("test_loss", test_loss, step=epoch)
-            mlflow.log_metric("accuracy", accuracy, step=epoch)
-            class_accuracy = class_accuracy.cpu().tolist()
-            for cl, acc in enumerate(class_accuracy):
-                mlflow.log_metric(f"acc_class_{cl}", acc, step=epoch)
+            val_loss, val_accuracy, class_accuracy = evaluate(val_dl, model, loss_fn, device)
+            if val_loss < best_val_loss:
+                best_val_loss = val_loss
+                best_val_accuracy = val_accuracy
+                best_weights = copy.deepcopy(model.state_dict())
+                best_epoch = epoch+1
+            mlflow.log_metric("val_loss", val_loss, step=epoch)
+            mlflow.log_metric("val_accuracy", val_accuracy, step=epoch)
+            # class_accuracy = class_accuracy.cpu().tolist()
+            # for cl, acc in enumerate(class_accuracy):
+            #     mlflow.log_metric(f"acc_class_{cl}", acc, step=epoch)
+
+        model.load_state_dict(best_weights)
+        mlflow.log_metric("best_epoch", best_epoch, step=epoch)
+        mlflow.log_metric("best_score", best_val_accuracy, step=epoch)
+
+        test_loss, test_accuracy, class_accuracy = evaluate(test_dl, model, loss_fn, device)
+        mlflow.log_metric("test_loss", test_loss, step=epoch)
+        mlflow.log_metric("test_accuracy", test_accuracy, step=epoch)
+        class_accuracy = class_accuracy.cpu().tolist()
+        for cl, acc in enumerate(class_accuracy):
+            mlflow.log_metric(f"acc_class_{cl}", acc, step=epoch)
+
         model.cpu()
+        model.eval()
         mlflow.pytorch.log_model(model,
                                  name="mnist_model",
-                                 input_example=input_example)
+                                 input_example=input_example,
+                                 serialization_format="pickle")
     return model
 
 
@@ -140,10 +165,11 @@ def main():
     args = parse_args()
 
     mlflow.set_experiment(args.experiment)
-    train_dl, test_dl = get_dataloaders()
+    train_dl, val_dl, test_dl = get_dataloaders()
 
     jeden_run(
         train_dl,
+        val_dl,
         test_dl,
         architecture=args.architecture,
         rozmiary=args.hidden_sizes,
