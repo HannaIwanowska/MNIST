@@ -120,7 +120,7 @@ def jeden_run(train_dl, val_dl, test_dl, architecture = "mlp", rozmiary = [512,1
 
         model.load_state_dict(best_weights)
         mlflow.log_metric("best_epoch", best_epoch, step=epoch)
-        mlflow.log_metric("best_score", best_val_accuracy, step=epoch)
+        mlflow.log_metric("best_val_accuracy", best_val_accuracy, step=epoch)
 
         test_loss, test_accuracy, class_accuracy = evaluate(test_dl, model, loss_fn, device)
         mlflow.log_metric("test_loss", test_loss, step=epoch)
