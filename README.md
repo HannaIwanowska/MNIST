@@ -60,11 +60,11 @@ Percentage of test images of each digit that the model misclassified.
 - The most frequently misclassified digit was 9 for both neural networks and 5 for logistic regression. The digit 1 is easy for every model, even logistic regression, because it is essentially a single straight stroke that a linear model can match well.
 - Results are stable across seeds: the standard deviation of test accuracy is at most 0.16 percentage points, much smaller than the differences between models (at least 1.5 percentage points), so the ranking of the models is reliable.
 
-### Limitations
 
-- No data augmentation
-- 
-- 
+### Limitations
+- MNIST is a simple dataset: digits are centered and have a similar size, so accuracy is likely to drop on more realistic handwriting. Data augmentation (random shifts, rotations and scaling during training) could make the models more robust to such variations.
+- The learning rate (0.001) was chosen in an earlier experiment with the MLP with hidden layers, before the validation set was introduced, and reused for all models; batch size was not tuned. A separate search on the validation set for each model could improve the results.
+- All runs use the same fixed train/validation split, so validation metrics and the chosen best epoch depend on this particular split. Cross-validation (training on several different splits) would give more robust estimates.
 
 ## Project structure
 
@@ -141,7 +141,7 @@ another, and logs every run to the `MNIST with validation` experiment:
 - MLP with hidden layers [512, 128]
 - CNN with channels [32, 64], kernel 5 and a fully connected layer of 64
 
-It uses seeds 5, 23, 42 and 88 and trains each run for 15 epochs. To change them, edit `CONFIGS`, `SEEDS`
+It uses seeds 5, 23, 42, 69 and 88 and trains each run for 15 epochs. To change them, edit `CONFIGS`, `SEEDS`
 and `EPOCHS` at the top of the script.
 
 ```bash
@@ -150,14 +150,11 @@ uv run python scripts/run_baselines.py
 
 ### Reproducing the results
 
-`run_baselines.py` covers seeds 5, 23, 42 and 88. The seed 69 runs were trained separately with the CLI:
+Running `run_baselines.py` with its default settings (see [Training all baselines](#training-all-baselines))
+reproduces all 15 runs from the results tables: 3 configurations × 5 seeds.
 
 ```bash
 uv run python scripts/run_baselines.py
-
-uv run python -m mnist.train --architecture mlp --hidden-sizes --epochs 15 --seed 69
-uv run python -m mnist.train --architecture mlp --hidden-sizes 512 128 --epochs 15 --seed 69
-uv run python -m mnist.train --architecture cnn --channels 32 64 --kernel 5 --fc-size 64 --epochs 15 --seed 69
 ```
 
 Results may differ slightly from the tables above: GPU computations are not fully deterministic, and runs on the CPU

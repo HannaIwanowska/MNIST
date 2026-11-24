@@ -8,7 +8,7 @@ CONFIGS = [
     {"architecture": "mlp", "rozmiary": [512, 128]},
     {"architecture": "cnn", "channels": [32,64], "kernel": 5},
 ]
-SEEDS = [5, 23, 42, 88]
+SEEDS = [5, 23, 42, 69, 88]
 EPOCHS = 15
 
 
