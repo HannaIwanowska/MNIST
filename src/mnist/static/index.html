@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MNIST digit recognizer</title>
+<style>
+  :root {
+    --bg: #f4f4f5;
+    --panel: #ffffff;
+    --text: #18181b;
+    --muted: #71717a;
+    --border: #e4e4e7;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --track: #f0f0f2;
+    --bar: #a1a1aa;
+    --error: #b91c1c;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 32px 16px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+  }
+
+  main { width: 100%; max-width: 680px; }
+
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+
+  .subtitle { margin: 0 0 24px; color: var(--muted); }
+
+  .layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  canvas {
+    display: block;
+    width: 280px;
+    height: 280px;
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px var(--border);
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  button {
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  button:hover { background: var(--bg); }
+
+  button.primary {
+    grid-column: 1 / -1;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  button.primary:hover { background: var(--accent-hover); }
+
+  button:disabled { opacity: 0.6; cursor: default; }
+
+  .mode { margin: 10px 0 0; font-size: 0.85rem; color: var(--muted); }
+
+  .results { width: 300px; }
+
+  .prediction {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .digit { font-size: 4rem; font-weight: 700; line-height: 1.1; }
+
+  .sent-as { font-size: 0.8rem; color: var(--muted); min-height: 1.2em; }
+
+  .probs { list-style: none; margin: 0; padding: 0; }
+
+  .probs li {
+    display: grid;
+    grid-template-columns: 1.25rem 1fr 4.5rem;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 0;
+    font-size: 0.9rem;
+  }
+
+  .probs .name { font-weight: 600; text-align: center; }
+
+  .probs .track {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--track);
+    overflow: hidden;
+  }
+
+  .probs .fill {
+    height: 100%;
+    width: 0;
+    background: var(--bar);
+    transition: width 0.25s ease;
+  }
+
+  .probs .pct {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .probs li.top .fill { background: var(--accent); }
+  .probs li.top .name,
+  .probs li.top .pct { color: var(--accent); font-weight: 700; }
+
+  .status { margin: 12px 0 0; min-height: 1.2em; font-size: 0.85rem; color: var(--muted); }
+  .status.error { color: var(--error); }
+</style>
+</head>
+<body>
+<main>
+  <h1>MNIST digit recognizer</h1>
+  <p class="subtitle">Draw a digit from 0 to 9 and press <strong>Recognize</strong>.</p>
+
+  <div class="layout">
+    <section class="card">
+      <canvas id="canvas" width="280" height="280" aria-label="Drawing area"></canvas>
+      <div class="controls">
+        <button id="clear" type="button">Clear</button>
+        <button id="invert" type="button">Invert colors</button>
+        <button id="recognize" type="button" class="primary">Recognize</button>
+      </div>
+      <p class="mode" id="mode"></p>
+    </section>
+
+    <section class="card results">
+      <div class="prediction">
+        <span class="label">Prediction</span>
+        <span class="digit" id="predicted">–</span>
+        <span class="sent-as" id="sent-as"></span>
+      </div>
+      <ol class="probs" id="probs"></ol>
+      <p class="status" id="status" aria-live="polite"></p>
+    </section>
+  </div>
+</main>
+
+<script>
+  const LINE_WIDTH = 20;
+
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const clearBtn = document.getElementById("clear");
+  const invertBtn = document.getElementById("invert");
+  const recognizeBtn = document.getElementById("recognize");
+  const modeEl = document.getElementById("mode");
+  const predictedEl = document.getElementById("predicted");
+  const sentAsEl = document.getElementById("sent-as");
+  const probsEl = document.getElementById("probs");
+  const statusEl = document.getElementById("status");
+
+  let fg = "#ffffff";
+  let bg = "#000000";
+  let drawing = false;
+  let last = null;
+
+  function modeName() {
+    return fg === "#ffffff" ? "white digit on black" : "black digit on white";
+  }
+
+  // tło trzeba zamalować: przezroczyste piksele PNG po convert("L") stają się czarne
+  function fillBackground() {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function pointerPos(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * canvas.width / r.width,
+      y: (e.clientY - r.top) * canvas.height / r.height,
+    };
+  }
+
+  function drawDot(p) {
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, LINE_WIDTH / 2, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+
+  function drawLine(a, b) {
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = LINE_WIDTH;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    drawing = true;
+    last = pointerPos(e);
+    drawDot(last);
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drawing) return;
+    const p = pointerPos(e);
+    drawLine(last, p);
+    last = p;
+  });
+
+  function stopDrawing() {
+    drawing = false;
+    last = null;
+  }
+  canvas.addEventListener("pointerup", stopDrawing);
+  canvas.addEventListener("pointercancel", stopDrawing);
+
+  // odwraca kolory już narysowanych pikseli, więc rysunek zostaje
+  function invertColors() {
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = 255 - d[i];
+      d[i + 1] = 255 - d[i + 1];
+      d[i + 2] = 255 - d[i + 2];
+    }
+    ctx.putImageData(img, 0, 0);
+    [fg, bg] = [bg, fg];
+    modeEl.textContent = `Mode: ${modeName()}`;
+  }
+
+  const rows = [];
+  for (let i = 0; i < 10; i++) {
+    const li = document.createElement("li");
+    li.innerHTML =
+      `<span class="name">${i}</span>` +
+      `<span class="track"><span class="fill"></span></span>` +
+      `<span class="pct">0.00%</span>`;
+    probsEl.appendChild(li);
+    rows.push({ li, fill: li.querySelector(".fill"), pct: li.querySelector(".pct") });
+  }
+
+  function resetResults() {
+    predictedEl.textContent = "–";
+    sentAsEl.textContent = "";
+    for (const row of rows) {
+      row.li.classList.remove("top");
+      row.fill.style.width = "0%";
+      row.pct.textContent = "0.00%";
+    }
+  }
+
+  function showResults(data, sentAs) {
+    predictedEl.textContent = data.predicted_digit;
+    sentAsEl.textContent = `Sent as ${sentAs}`;
+    rows.forEach((row, i) => {
+      const p = data.probabilities[String(i)] ?? 0;
+      row.li.classList.toggle("top", i === data.predicted_digit);
+      row.fill.style.width = `${p * 100}%`;
+      row.pct.textContent = `${(p * 100).toFixed(2)}%`;
+    });
+  }
+
+  function setStatus(text, isError = false) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle("error", isError);
+  }
+
+  function canvasToBlob() {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("could not export the drawing"))),
+        "image/png",
+      );
+    });
+  }
+
+  async function recognize() {
+    recognizeBtn.disabled = true;
+    setStatus("Recognizing…");
+    const sentAs = modeName();
+    try {
+      const form = new FormData();
+      form.append("file", await canvasToBlob(), "digit.png");
+      const res = await fetch("/predict", { method: "POST", body: form });
+      if (!res.ok) throw new Error(`server responded with ${res.status}`);
+      showResults(await res.json(), sentAs);
+      setStatus("");
+    } catch (err) {
+      setStatus(`Error: ${err.message}`, true);
+    } finally {
+      recognizeBtn.disabled = false;
+    }
+  }
+
+  clearBtn.addEventListener("click", () => {
+    fillBackground();
+    resetResults();
+    setStatus("");
+  });
+  invertBtn.addEventListener("click", invertColors);
+  recognizeBtn.addEventListener("click", recognize);
+
+  fillBackground();
+  modeEl.textContent = `Mode: ${modeName()}`;
+</script>
+</body>
+</html>

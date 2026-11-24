@@ -1,12 +1,16 @@
 from fastapi import FastAPI, UploadFile
+from fastapi.responses import FileResponse
 import mlflow
 import io
+from pathlib import Path
 from PIL import Image
 import torch
 
 from mnist.data import transform
 
 app = FastAPI()
+
+STATIC_DIR = Path(__file__).parent / "static"
 
 
 def model_load(run_id = "c6000efc9905471ca3c60e16f66f9e02"):
@@ -18,10 +22,9 @@ def model_load(run_id = "c6000efc9905471ca3c60e16f66f9e02"):
 
 model = model_load()
 
-@app.get("/square/{x}")
-async def square(x: float):
-    return {"number": x,
-            "square": x*x}
+@app.get("/", include_in_schema=False)
+async def index():
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.post("/predict")
