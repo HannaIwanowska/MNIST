@@ -318,10 +318,23 @@
   function canvasToBlob() {
     return new Promise((resolve, reject) => {
       canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error("could not export the drawing"))),
+        (blob) => (blob ? resolve(blob) : reject(new Error("Could not export the drawing."))),
         "image/png",
       );
     });
+  }
+
+  // komunikat z odpowiedzi błędu FastAPI:
+  // HTTPException → {"detail": "tekst"}, błąd walidacji (422) → {"detail": [{"msg": "..."}, ...]}
+  async function errorMessage(res) {
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") return body.detail;
+      if (Array.isArray(body.detail)) return body.detail.map((d) => d.msg).join("; ");
+    } catch {
+      // odpowiedź nie jest JSON-em, np. "Internal Server Error" przy 500
+    }
+    return `Server responded with ${res.status}.`;
   }
 
   async function recognize() {
@@ -332,10 +345,11 @@
       const form = new FormData();
       form.append("file", await canvasToBlob(), "digit.png");
       const res = await fetch("/predict", { method: "POST", body: form });
-      if (!res.ok) throw new Error(`server responded with ${res.status}`);
+      if (!res.ok) throw new Error(await errorMessage(res));
       showResults(await res.json(), sentAs);
       setStatus("");
     } catch (err) {
+      resetResults();
       setStatus(`Error: ${err.message}`, true);
     } finally {
       recognizeBtn.disabled = false;

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile
+from fastapi import FastAPI, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 import mlflow
 import io
@@ -30,7 +30,11 @@ async def index():
 @app.post("/predict")
 async def predict(file: UploadFile):
     contents = await file.read()
-    img = preprocess(contents)
+    img = Image.open(io.BytesIO(contents))
+    try:
+        img = preprocess(img)
+    except ValueError as e:
+         raise HTTPException(status_code=400, detail=str(e))
     with torch.no_grad():
             pred = model(img)
             pred_digit = pred.argmax(1).item()

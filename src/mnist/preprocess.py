@@ -6,8 +6,7 @@ from PIL import Image, ImageOps
 from mnist.data import transform
 
 
-def preprocess(contents):
-    img = Image.open(io.BytesIO(contents))
+def preprocess(img):
     img = img.convert("L")
     if np.array(img).mean() > 127.5:
         img = ImageOps.invert(img)
