@@ -11,6 +11,9 @@ from mnist.preprocess import preprocess
 app = FastAPI()
 
 STATIC_DIR = Path(__file__).parent / "static"
+MLFLOW_DB = Path(__file__).resolve().parents[2] / "mlflow.db"
+
+mlflow.set_tracking_uri(f"sqlite:///{MLFLOW_DB.as_posix()}")
 
 
 def model_load(run_id = "c6000efc9905471ca3c60e16f66f9e02"):
@@ -41,3 +44,4 @@ async def predict(file: UploadFile):
             pred_prob = torch.softmax(pred,1)[0].tolist()
     return {"predicted_digit": pred_digit,
             "probabilities": {i: round(o, 4) for i, o  in enumerate(pred_prob)}}
+
