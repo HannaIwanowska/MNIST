@@ -19,13 +19,17 @@ def preprocess(img):
     width = bbox_dim[2] - bbox_dim[0]
     height = bbox_dim[3] - bbox_dim[1]
     resize_ratio = 20 / max(height,width)
-    new_width = int(max(round(width * resize_ratio,0),1))
-    new_height = int(max(round(height * resize_ratio,0),1))
+    new_width = max(round(width * resize_ratio),1)
+    new_height = max(round(height * resize_ratio),1)
 
     bbox = bbox.resize(size = (new_width, new_height), 
                        resample = Image.Resampling.LANCZOS)
 
-    position = ((28 - new_width) // 2, (28 - new_height) // 2)
+    img_arr = np.array(bbox).astype(float)
+    width_center = round(np.average(np.arange(new_width), weights=img_arr.sum(axis=0)))
+    height_center = round(np.average(np.arange(new_height), weights=img_arr.sum(axis=1)))
+
+    position = (14 - width_center, 14 - height_center)
     new_img = Image.new(size = [28,28], color = 0, mode = "L")
     new_img.paste(bbox, position)
 
