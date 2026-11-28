@@ -10,7 +10,7 @@ wheels/
 .venv
 
 
-data/
+/data/
 mlruns/
 *mlflow.db
 *mlflow.db.bak
