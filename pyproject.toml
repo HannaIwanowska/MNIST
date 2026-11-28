@@ -31,4 +31,5 @@ torchvision = [{ index = "pytorch-cu132" }]
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
+    "pytest>=9.2.0",
 ]
