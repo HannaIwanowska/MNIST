@@ -10,10 +10,11 @@ wheels/
 .venv
 
 
-data/
+/data/
 mlruns/
 *mlflow.db
 *mlflow.db.bak
 .ipynb_checkpoints/
 *.pt
 *.pth
+.pytest_cache
