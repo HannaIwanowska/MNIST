@@ -16,6 +16,8 @@
     --track: #f0f0f2;
     --bar: #a1a1aa;
     --error: #b91c1c;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
   }
 
   * { box-sizing: border-box; }
@@ -115,6 +117,19 @@
 
   .digit { font-size: 4rem; font-weight: 700; line-height: 1.1; }
 
+  .unsure {
+    margin-top: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .unsure[hidden] { display: none; }
+
   .sent-as { font-size: 0.8rem; color: var(--muted); min-height: 1.2em; }
 
   .probs { list-style: none; margin: 0; padding: 0; }
@@ -178,6 +193,7 @@
       <div class="prediction">
         <span class="label">Prediction</span>
         <span class="digit" id="predicted">–</span>
+        <span class="unsure" id="unsure" role="status" hidden>Not sure – try drawing more clearly</span>
         <span class="sent-as" id="sent-as"></span>
       </div>
       <ol class="probs" id="probs"></ol>
@@ -196,6 +212,7 @@
   const recognizeBtn = document.getElementById("recognize");
   const modeEl = document.getElementById("mode");
   const predictedEl = document.getElementById("predicted");
+  const unsureEl = document.getElementById("unsure");
   const sentAsEl = document.getElementById("sent-as");
   const probsEl = document.getElementById("probs");
   const statusEl = document.getElementById("status");
@@ -291,6 +308,7 @@
 
   function resetResults() {
     predictedEl.textContent = "–";
+    unsureEl.hidden = true;
     sentAsEl.textContent = "";
     for (const row of rows) {
       row.li.classList.remove("top");
@@ -301,6 +319,8 @@
 
   function showResults(data, sentAs) {
     predictedEl.textContent = data.predicted_digit;
+    // komunikat tylko przy jawnym false; brak pola (starsze API) = nic nie pokazujemy
+    unsureEl.hidden = data.confident !== false;
     sentAsEl.textContent = `Sent as ${sentAs}`;
     rows.forEach((row, i) => {
       const p = data.probabilities[String(i)] ?? 0;
