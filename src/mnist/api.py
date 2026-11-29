@@ -12,7 +12,7 @@ app = FastAPI()
 
 STATIC_DIR = Path(__file__).parent / "static"
 MLFLOW_DB = Path(__file__).resolve().parents[2] / "mlflow.db"
-CONFIDENCE_THRESHOLD = 0.95
+CONFIDENCE_THRESHOLD = 0.98
 
 mlflow.set_tracking_uri(f"sqlite:///{MLFLOW_DB.as_posix()}")
 
