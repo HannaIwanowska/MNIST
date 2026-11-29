@@ -12,6 +12,7 @@ app = FastAPI()
 
 STATIC_DIR = Path(__file__).parent / "static"
 MLFLOW_DB = Path(__file__).resolve().parents[2] / "mlflow.db"
+CONFIDENCE_THRESHOLD = 0.95
 
 mlflow.set_tracking_uri(f"sqlite:///{MLFLOW_DB.as_posix()}")
 
@@ -22,6 +23,11 @@ def model_load(run_id = "c6000efc9905471ca3c60e16f66f9e02"):
     model.to("cpu")
     model.eval()
     return model
+
+def is_confident(probs):
+    confident = (probs > CONFIDENCE_THRESHOLD)
+    return confident
+     
 
 model = model_load()
 
@@ -42,6 +48,8 @@ async def predict(file: UploadFile):
             pred = model(img)
             pred_digit = pred.argmax(1).item()
             pred_prob = torch.softmax(pred,1)[0].tolist()
+            confident = is_confident(max(pred_prob))
     return {"predicted_digit": pred_digit,
-            "probabilities": {i: round(o, 4) for i, o  in enumerate(pred_prob)}}
+            "probabilities": {i: round(o, 4) for i, o  in enumerate(pred_prob)},
+            "confident": confident}
 

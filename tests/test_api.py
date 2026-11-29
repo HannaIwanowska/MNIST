@@ -4,7 +4,8 @@ from PIL import Image
 import io
 from pathlib import Path
 
-from mnist.api import app
+from mnist.api import app, is_confident
+
 
 client = TestClient(app)
 
@@ -37,4 +38,10 @@ def test_predict_samples(path):
     assert data["predicted_digit"] == label
     assert len(data["probabilities"]) == 10
     assert sum(data["probabilities"].values()) == pytest.approx(1, abs=1e-3)
-    assert max(data["probabilities"], key=data["probabilities"].get) == str(data["predicted_digit"])   
+    assert max(data["probabilities"], key=data["probabilities"].get) == str(data["predicted_digit"])
+    assert type(data["confident"]) is bool
+
+
+def test_confidence():
+    confidence = is_confident(0.6)
+    assert confidence == False
