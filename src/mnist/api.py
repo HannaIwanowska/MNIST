@@ -17,7 +17,7 @@ CONFIDENCE_THRESHOLD = 0.98
 mlflow.set_tracking_uri(f"sqlite:///{MLFLOW_DB.as_posix()}")
 
 
-def model_load(run_id = "c6000efc9905471ca3c60e16f66f9e02"):
+def model_load(run_id = "3e7c0f51f22d40ef94cca3db2380ce64"):
     model_uri = f"runs:/{run_id}/mnist_model"
     model = mlflow.pytorch.load_model(model_uri)
     model.to("cpu")
