@@ -5,7 +5,7 @@ import mlflow
 import torch
 from torch import nn
 
-from mnist.data import get_dataloaders
+from mnist.data import get_dataloaders, AUG_DEGREES, AUG_SHEAR
 from mnist.model import ConvNet, NeuralNet
 
 
@@ -60,7 +60,9 @@ def evaluate(dataloader, model, loss_fn, device):
     return val_loss, val_accuracy, class_accuracy
 
 
-def jeden_run(train_dl, val_dl, test_dl, architecture = "mlp", rozmiary = [512,128], learning_rate = 0.001, epochs = 3, channels=[32,64], kernel=3, fc_size=64, padding_size=0, seed=42):
+def jeden_run(train_dl, val_dl, test_dl, 
+              architecture = "mlp", rozmiary = [512,128], learning_rate = 0.001, epochs = 3, 
+              channels=[32,64], kernel=3, fc_size=64, padding_size=0, seed=42, augment=False):
     device = get_device()
     # pierwsze 5 obrazów ze zbioru treningowego; bez losowania, więc nie zużywa RNG torcha
     input_example = torch.stack([train_dl.dataset[i][0] for i in range(5)]).numpy()
@@ -72,30 +74,34 @@ def jeden_run(train_dl, val_dl, test_dl, architecture = "mlp", rozmiary = [512,1
         if architecture == "mlp":
             model = NeuralNet(rozmiary)
             params = {
-                "architecture":     architecture,
-                "hidden_sizes":     rozmiary,
-                "hidden_count":     len(rozmiary),
-                "learning_rate":    learning_rate,
-                "epochs":           epochs,
-                "param_count":      sum(x.numel() for x in model.parameters()),
-                "device":           device,
-                "random_seed":      seed
+                "hidden_sizes": rozmiary,
+                "hidden_count": len(rozmiary),
             }
         elif architecture == "cnn":
             model = ConvNet(channels, kernel, fc_size, padding_size)
             params = {
-                "architecture":     architecture,
-                "channels":         channels,
-                "fc_size":          fc_size,
-                "padding_size":     padding_size,
-                "kernel":           kernel,
-                "learning_rate":    learning_rate,
-                "epochs":           epochs,
-                "param_count":      sum(x.numel() for x in model.parameters()),
-                "device":           device,
-                "random_seed":      seed
+                "channels": channels,
+                "fc_size": fc_size,
+                "padding_size": padding_size,
+                "kernel": kernel,
             }
 
+        params.update({
+            "architecture": architecture,
+            "learning_rate": learning_rate,
+            "epochs": epochs,
+            "param_count": sum(x.numel() for x in model.parameters()),
+            "device": device,
+            "random_seed": seed,
+            "augmentation": augment,
+        })
+        if augment:
+            params.update({
+                "aug_degrees": AUG_DEGREES,
+                "aug_shear": AUG_SHEAR,
+            })
+
+        
         model.to(device)
         loss_fn = nn.CrossEntropyLoss()
         optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
@@ -161,6 +167,8 @@ def parse_args():
                         help="ziarno losowości (domyślnie: %(default)s)")
     parser.add_argument("--experiment", type=str, default=DEFAULT_EXPERIMENT,
                         help="nazwa eksperymentu w MLFlow (domyślnie: %(default)s)")
+    parser.add_argument("--augment", action="store_true", 
+                        help="dodanie augmentacji do zbioru treningowego")
     return parser.parse_args()
 
 
@@ -168,7 +176,7 @@ def main():
     args = parse_args()
 
     mlflow.set_experiment(args.experiment)
-    train_dl, val_dl, test_dl = get_dataloaders()
+    train_dl, val_dl, test_dl = get_dataloaders(augment=args.augment)
 
     jeden_run(
         train_dl,
@@ -182,6 +190,7 @@ def main():
         kernel=args.kernel,
         fc_size=args.fc_size,
         seed=args.seed,
+        augment=args.augment
     )
 
 
