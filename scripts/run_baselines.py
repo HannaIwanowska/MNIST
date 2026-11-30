@@ -10,12 +10,13 @@ CONFIGS = [
 ]
 SEEDS = [5, 23, 42, 69, 88]
 EPOCHS = 15
+AUGMENT = True
 
 
 def main():
 
     mlflow.set_experiment(DEFAULT_EXPERIMENT)
-    train_dl, val_dl, test_dl = get_dataloaders()
+    train_dl, val_dl, test_dl = get_dataloaders(augment=AUGMENT)
     for seed in SEEDS:
         for config in CONFIGS:
             print(f"Ziarno: {seed}, Config:{config}")
@@ -26,6 +27,7 @@ def main():
                 **config,
                 seed=seed,
                 epochs=EPOCHS,
+                augment=AUGMENT
             )
 
 
