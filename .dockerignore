@@ -1,0 +1,77 @@
+# .dockerignore mówi Dockerowi, których plików NIE wysyłać do budowania obrazu.
+#
+# Przy `docker build .` cały katalog projektu (tzw. "build context") jest najpierw
+# pakowany i przekazywany do Dockera. Dopiero z niego polecenia COPY w Dockerfile
+# biorą pliki. Wykluczając tu zbędne rzeczy:
+#   - build startuje szybciej (sam lokalny .venv z torchem CUDA to kilka GB),
+#   - do obrazu nie trafi przypadkiem nic zbędnego ani prywatnego.
+#
+# Składnia jest podobna do .gitignore, z jedną ważną różnicą: ścieżki liczą się
+# od głównego katalogu projektu. `__pycache__` pasuje tylko do katalogu
+# w głównym folderze. Żeby objąć wszystkie podkatalogi, trzeba napisać `**/__pycache__`.
+
+
+# --- Git ---
+# Historia repozytorium. Do działania aplikacji niepotrzebna, a potrafi być duża.
+.git
+.gitignore
+
+
+# --- Środowisko i pliki tymczasowe Pythona ---
+# Lokalne środowisko wirtualne. Jest zbudowane pod Windowsa, więc w Linuksie
+# w kontenerze i tak by nie zadziałało. Obraz tworzy własny .venv przez `uv sync`.
+.venv
+
+# Skompilowany bytecode Pythona (.pyc/.pyo) i cache narzędzi, generowane automatycznie.
+**/__pycache__
+**/*.py[oc]
+.pytest_cache
+**/.ipynb_checkpoints
+
+# Artefakty budowania pakietów Pythona.
+build/
+dist/
+wheels/
+**/*.egg-info
+
+
+# --- Dane i wyniki eksperymentów ---
+# Zbiór MNIST (~64 MB). Potrzebny tylko do treningu, a nie do serwowania API.
+data/
+
+# Baza i artefakty MLflow. API ładuje model z folderu models/, a nie stąd.
+mlruns/
+mlflow.db
+mlflow.db.bak
+
+
+# --- Kod niepotrzebny do działania API ---
+# Skrypty treningowe, notatniki Jupytera i testy. Obraz ma tylko serwować API.
+scripts/
+tests/
+**/*.ipynb
+
+
+# --- Pliki Dockera ---
+# Docker i tak je odczytuje, żeby wiedzieć, jak budować, ale w samym obrazie
+# nie są potrzebne.
+Dockerfile
+.dockerignore
+
+
+# --- Edytory, system, sekrety ---
+# Ustawienia edytorów i narzędzi oraz śmieci systemowe (macOS/Windows).
+.vscode/
+.idea/
+.claude/
+**/.DS_Store
+**/Thumbs.db
+
+# Plik ze zmiennymi środowiskowymi, w którym zwykle trzyma się hasła i klucze.
+# Na wypadek, gdyby kiedyś się pojawił: sekrety nie powinny lądować w obrazie.
+.env
+
+
+# UWAGA: celowo NIE wykluczamy:
+#   src/, models/ (razem z plikiem .pth z wagami modelu), pyproject.toml, uv.lock,
+#   .python-version i README.md. Bez nich obraz się nie zbuduje albo API nie wystartuje.
