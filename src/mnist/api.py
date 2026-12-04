@@ -5,21 +5,22 @@ import io
 from pathlib import Path
 from PIL import Image
 import torch
+import os
 
 from mnist.preprocess import preprocess
 
 app = FastAPI()
 
 STATIC_DIR = Path(__file__).parent / "static"
-MLFLOW_DB = Path(__file__).resolve().parents[2] / "mlflow.db"
+MODEL_PATH = Path(os.environ.get(
+    "MODEL_PATH",
+    Path(__file__).resolve().parents[2] / "models" / "mnist_model",
+    ))
 CONFIDENCE_THRESHOLD = 0.98
 
-mlflow.set_tracking_uri(f"sqlite:///{MLFLOW_DB.as_posix()}")
 
-
-def model_load(run_id = "3e7c0f51f22d40ef94cca3db2380ce64"):
-    model_uri = f"runs:/{run_id}/mnist_model"
-    model = mlflow.pytorch.load_model(model_uri)
+def model_load():
+    model = mlflow.pytorch.load_model(str(MODEL_PATH))
     model.to("cpu")
     model.eval()
     return model

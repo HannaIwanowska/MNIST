@@ -19,14 +19,28 @@ dependencies = [
 requires = ["uv_build>=0.10.12,<0.11.0"]
 build-backend = "uv_build"
 
+# Indeks PyTorcha z obsługą GPU (CUDA 13.2) – używany na Windowsie.
 [[tool.uv.index]]
 name = "pytorch-cu132"
 url = "https://download.pytorch.org/whl/cu132"
 explicit = true
 
+# Indeks PyTorcha tylko na CPU (dużo mniejszy) – używany na Linuksie/macOS, m.in. w Dockerze.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+# `marker` wybiera indeks zależnie od systemu, na którym instalujemy.
 [tool.uv.sources]
-torch = [{ index = "pytorch-cu132" }]
-torchvision = [{ index = "pytorch-cu132" }]
+torch = [
+    { index = "pytorch-cu132", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform != 'win32'" },
+]
+torchvision = [
+    { index = "pytorch-cu132", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform != 'win32'" },
+]
 
 [dependency-groups]
 dev = [

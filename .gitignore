@@ -18,3 +18,7 @@ mlruns/
 *.pt
 *.pth
 .pytest_cache
+!models/**/*.pth
+.env
+.vscode/
+.claude/
