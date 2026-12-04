@@ -1,4 +1,4 @@
-artifact_path: file:D:/Pracka/mnist/mlruns/3/models/m-a9b28c3974964bcbad4f815f4652b8ff/artifacts
+
 flavors:
   python_function:
     config:
